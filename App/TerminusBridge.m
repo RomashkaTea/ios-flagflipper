@@ -3,9 +3,9 @@
 #import "apfs.h"
 #import "darksword.h"
 #import "krw.h"
+#import "krw_private.h"
 #import "offsets.h"
 #import "sandbox_token.h"
-#import "target_profile.h"
 
 #import <Foundation/Foundation.h>
 #include <dirent.h>
@@ -198,74 +198,34 @@ static BOOL FFTryConsumeCachedTokens(void) {
     return FFConsumeTokens(tokens);
 }
 
-/// Pointer strip used by Terminus's token walker. It preserves the kernel
-/// pointer's address-width/tag layout.
-static uint64_t FFStrip(uint64_t pointer) {
-    register uint64_t address __asm__("x0") = pointer;
-    __asm__(".long 0xdac147e0" : "+r"(address)); // XPACD X0
-    return address;
-}
-
-static BOOL FFIsKernelPointer(uint64_t pointer) {
-    uint64_t untagged = pointer | 0x0f00000000000000ULL;
-    return untagged >= 0xfffffe0000000000ULL &&
-        untagged < 0xfffffffffffff000ULL;
-}
-
-static BOOL FFResolveSelfProcess(KRWProcessLayout *layoutOut) {
-    KRWInfo info = krw_info();
-    KRWProcessLayout layout = {0};
-    if (!krw_is_ready() || !krw_process_layout(&layout)) {
-        FFSetError(@"Terminus process layout is unavailable.");
+static BOOL FFResolveSelfProcess(KRWProcessInfo *infoOut) {
+    KRWProcessInfo info = {0};
+    NSString *failure = nil;
+    if (!krw_resolve_self_process(&info, nil, &failure)) {
+        FFSetError(@"Terminus could not resolve the current process: %@",
+                   failure ?: @"unknown error");
         return NO;
     }
-    uint64_t raw = 0;
-    if (krw_kreadbuf(layout.allproc + info.kernelSlide, &raw, sizeof(raw)) !=
-        KRWStatusOK) {
-        FFSetErrorFromKRW(@"Terminus could not read allproc");
-        return NO;
-    }
-    uint64_t proc = FFStrip(raw);
-    const int32_t wanted = (int32_t)getpid();
-    for (unsigned index = 0; proc && index < 4096; ++index) {
-        if (!FFIsKernelPointer(proc)) break;
-        int32_t pid = -1;
-        if (krw_kreadbuf(proc + layout.procPidOffset, &pid, sizeof(pid)) !=
-            KRWStatusOK) {
-            FFSetErrorFromKRW(@"Terminus could not read process PID");
-            return NO;
-        }
-        if (pid == wanted) {
-            gOurProc = proc;
-            gOurTask = proc + 0x768;
-            if (layoutOut) *layoutOut = layout;
-            return YES;
-        }
-        if (krw_kreadbuf(proc, &raw, sizeof(raw)) != KRWStatusOK) {
-            FFSetErrorFromKRW(@"Terminus could not read process list link");
-            return NO;
-        }
-        uint64_t next = FFStrip(raw);
-        if (!next || next == proc) break;
-        proc = next;
-    }
-    FFSetError(@"Terminus could not locate the current process in allproc.");
-    return NO;
+    gOurProc = info.proc;
+    gOurTask = info.task;
+    if (infoOut) *infoOut = info;
+    return YES;
 }
 
-static void FFInstallKernelGlobals(const KRWProcessLayout *layout) {
-    // Struct offsets consumed by Lara's apfs helper on this exact 27.x layout.
-    // proc->p_fd + fd_ofiles is proc+0xf8, matching the Terminus socket
-    // carrier's process file-table access.
+static void FFInstallKernelGlobals(const KRWProcessInfo *info) {
+    // Struct offsets consumed by Lara's apfs helper on the iOS 27 layout.
+    // The proc -> proc_ro -> ucred -> label chain is validated at runtime by
+    // krw_resolve_self_process before these helpers are used.
+    (void)info;
     off_proc_p_list_le_next = 0x0;
     off_proc_p_list_le_prev = 0x8;
-    off_proc_p_proc_ro = layout ? layout->procROOffset : 0x18;
-    off_proc_p_pid = layout ? layout->procPidOffset : 0x60;
+    off_proc_p_proc_ro = 0x18;
+    off_proc_p_pid = 0x60;
     off_proc_p_fd = 0xd0;
     off_proc_p_name = 0x57d;
     off_proc_ro_pr_task = 0x8;
-    off_proc_ro_p_ucred = layout ? layout->procROCredOffset : 0x30;
-    off_ucred_cr_label = layout ? layout->credLabelOffset : 0x78;
+    off_proc_ro_p_ucred = 0x30;
+    off_ucred_cr_label = 0x78;
     off_task_itk_space = 0x310;
     off_task_map = 0x28;
     off_task_threads_next = 0x50;
@@ -282,20 +242,16 @@ static void FFInstallKernelGlobals(const KRWProcessLayout *layout) {
     off_namecache_nc_vp = 0x50;
     off_namecache_nc_child_tqe_next = 0x10;
     off_label_l_perpolicy_amfi = 0x8;
-    off_label_l_perpolicy_sandbox = layout ? layout->labelSandboxOffset : 0x10;
-    if (layout) {
-        // Set the sandbox/policy constants too, in case a helper consults them.
-        VM_MIN_KERNEL_ADDRESS = 0xfffffe0000000000ULL;
-        VM_MAX_KERNEL_ADDRESS = 0xfffffe8fffffffffULL;
-        t1sz_boot = 0x16;
-        pac_mask = ~((1ULL << (64 - t1sz_boot)) - 1ULL);
-    }
+    off_label_l_perpolicy_sandbox = 0x10;
+    // Set the sandbox/policy constants too, in case a helper consults them.
+    VM_MIN_KERNEL_ADDRESS = 0xfffffe0000000000ULL;
+    VM_MAX_KERNEL_ADDRESS = 0xfffffe8fffffffffULL;
+    t1sz_boot = 0x16;
+    pac_mask = ~((1ULL << (64 - t1sz_boot)) - 1ULL);
 }
 
 static BOOL FFIsStableSocketCarrier(void) {
-    KRWInfo info = krw_info();
-    return info.primitiveReadSize == sizeof(uint64_t) &&
-        info.sourceGuardSize == 0;
+    return krw_uses_socket_carrier();
 }
 
 static int FFBeginFastIO(void) {
@@ -339,21 +295,18 @@ static int FFActivateKRW(void) {
         return -1;
     }
     int status = krw_init(nil);
-    if (status == KRWStatusSlideStaged) status = krw_init(nil);
     if (status != KRWStatusOK) {
         FFSetErrorFromKRW(@"Terminus reinitialization failed");
         return status;
     }
     gBackendActive = YES;
-    // Open the fast bulk session before walking allproc so the process walk
-    // does not pay a sealed ANE round trip for every pointer.
     if (FFBeginFastIO() != 0) {
         FFLog(@"activate fast-io begin failed: %@", gLastError);
         FFDeactivateKRW();
         return -1;
     }
-    KRWProcessLayout layout = {0};
-    if (!FFResolveSelfProcess(&layout)) {
+    KRWProcessInfo process = {0};
+    if (!FFResolveSelfProcess(&process)) {
         FFLog(@"activate self-proc resolve failed: %@", gLastError);
         FFDeactivateKRW();
         return -1;
@@ -361,7 +314,7 @@ static int FFActivateKRW(void) {
     KRWInfo info = krw_info();
     gKernelBase = info.kernelBase;
     gKernelSlide = info.kernelSlide;
-    FFInstallKernelGlobals(&layout);
+    FFInstallKernelGlobals(&process);
     return 0;
 }
 
@@ -422,9 +375,6 @@ BOOL FFTerminusDeviceSupported(NSString *machine, NSString *build) {
 }
 
 NSString *FFTerminusTargetName(NSString *machine, NSString *build) {
-    const KRWTargetProfile *profile =
-        KRWTargetProfileFind(machine, build);
-    if (profile) return KRWTargetProfileName(profile);
     return [NSString stringWithFormat:@"%@-%@",
         machine.lowercaseString ?: @"", build ?: @""];
 }
@@ -455,17 +405,17 @@ int FFTerminusPrepare(void (^ _Nullable logger)(NSString *line)) {
     FFSetAttempts(attemptsURL, attempts + 1, stamp, YES);
 
     krw_log_block_t krwLogger = [^(NSString *line) {
+        FFLog(@"%@", line);
         if (logger) logger(line);
-        if ([line containsString:@"KASLR KERNELCACHE downloading"]) {
+        if ([line containsString:@"KASLR downloading exact"]) {
             FFSetAttempts(attemptsURL, attempts + 1, stamp, NO);
-        } else if ([line containsString:@"KASLR KERNELCACHE downloaded"] ||
-                   [line containsString:@"KASLR KERNELCACHE download failed"]) {
+        } else if ([line containsString:@"KASLR kernelcache downloaded"] ||
+                   [line containsString:@"KASLR kernelcache download failed"]) {
             FFSetAttempts(attemptsURL, attempts + 1, stamp, YES);
         }
     } copy];
 
     int status = krw_init(krwLogger);
-    if (status == KRWStatusSlideStaged) status = krw_init(krwLogger);
     if (status != KRWStatusOK) {
         FFSetErrorFromKRW(@"Terminus initialization failed");
         FFSetAttempts(attemptsURL, 0, stamp, NO);

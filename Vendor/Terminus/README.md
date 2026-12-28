@@ -1,13 +1,37 @@
 # Terminus
 
-Terminus is an Apple Neural Engine kernel read/write primitive supporting iOS
-27.0 through 27.2.1. It uses exact machine/build profiles to resolve KASLR,
-prepare the required ANE models and expose serialized kernel buffer I/O, and
-has been tested on A13 through A20 Pro, from iPhone 11 through iPhone Duo. iOS
-26.x and iOS 18.x are not susceptible to this bug.
+Terminus uses the Apple Neural Engine (ANE) to establish kernel access on iOS
+27.0 through 27.2.1. It derives addresses from the exact kernelcache and
+selects a carrier from the live ANE architecture. Compatible targets create
+one persistent socket, so later reads and writes load no ANE models. Terminus
+has no runtime device-profile table or dependency on another kernel-access
+project. iOS 26.x and iOS 18.x are not susceptible to this bug.
 
 The repository also includes a demo that uses Terminus to demonstrate
 RemoteCall access to and interaction with SpringBoard.
+
+## Device support
+
+Terminus checks support from the exact kernelcache and the live ANE hardware
+description at runtime. The following device/build pairs have completed
+separate hardware validation:
+
+| Device | iOS version | Build |
+| --- | --- | --- |
+| iPad mini (A17 Pro, `iPad16,1`) | 27.2.1 | `24B156` |
+| iPhone 11 (`iPhone12,1`) | 27.2.1 | `24B156` |
+| iPhone 11 Pro (`iPhone12,3`) | 27.2.1 | `24B156` |
+| iPhone 11 Pro Max (`iPhone12,5`) | 27.2.1 | `24B156` |
+| iPhone SE (2nd generation, `iPhone12,8`) | 27.0.1 | `24A446` |
+| iPhone SE (2nd generation, `iPhone12,8`) | 27.2.1 | `24B156` |
+| iPhone 18 Pro (`iPhone19,2`) | 27.0.1 | `24A446` |
+| iPhone Duo (`iPhone19,4`) | 27.1 | `24A94425` |
+
+The app does not load [device_profiles](device_profiles/). It derives moving
+kernel globals from instructions, Mach-O ownership and chained pointers. It
+derives HWX patch locations from model symbols, relocations and graph shape.
+The live ANE subtype and the derived driver geometry select one sealed model
+set. Unknown or ambiguous layouts fail before the first model load.
 
 ## ANE parser bug
 
@@ -27,29 +51,23 @@ above 3 before they reach the vulnerable code.
 
 ## Primitive
 
-Terminus uses ANE operations to redirect a `host_statistics64` cache for
-kernel reads and to compose kernel writes. It restores the affected cache
-state before returning to the caller. H12 targets can keep an acknowledged
-bulk session open for repeated operations. The public API is in
-[krw.h](sources/krw/krw.h).
+ANE redirects a `host_statistics64` cache for temporary reads and composes
+kernel writes. It restores the cache before it returns. The public API in
+[krw.h](sources/krw/krw.h) exposes initialization, deinitialization, one buffer
+read and one buffer write. Buffer operations accept unaligned ranges across
+kernel pages. The caller supplies a mapped kernel address.
 
-On iPad mini (A17 Pro), `iPad16,1`, and iPhone SE (2nd generation),
-`iPhone12,8`, with build `24B156`, `krw_init` uses ANE to set up one Unix
-socket. The kernel manages its receive queue. Terminus then waits for ANE
-work to finish. Later `krw_kreadbuf` and `krw_kwritebuf`
-calls use the socket without loading an ANE model. Each socket call accesses
-at most eight bytes within one 16 KiB kernel page. Writes check the copied
-bytes. If a step fails, they try to restore the original bytes. One public
-write is limited to 1 MiB. The caller must supply a mapped kernel address.
+Supported 39-bit and 42-bit targets use ANE during `krw_init` to inspect the
+process, page tables and socket, then create a persistent socket carrier.
+Terminus closes the temporary read session and waits for ANE to stop. Each
+later socket operation copies at most eight bytes within one 16 KiB kernel
+page. Writes use readback and attempt restoration on failure. The 42-bit path
+preserves each live pointer's four-bit memory tag and refuses RemoteCall if the
+socket did not become active. `krw_deinit` restores the socket queue and
+releases the sockets, mapping and locked page.
 
-For these targets, build with `ARCHS=arm64e`. `RUN TESTS` or `--auto` checks
-a kernel read and an eight-byte write and restore, makes 128 more reads after
-ANE stops, and calls `krw_deinit`. Deinitialization restores the socket queue
-and releases both file descriptors and the locked app page. Five earlier
-physical-device runs passed 50,000 reads and 2,500 write-and-restore cycles
-in total, with no reported operation or cleanup failure. These five runs do
-not measure long-term reliability. The iPhone SE socket route uses addresses
-verified in its exact kernelcache. It still needs a run on iPhone SE hardware.
+An iPhone 11 Pro Max on `24B156` passed cold and same-boot cached launches,
+socket read/write activation and background cleanup without a device profile.
 
 ### How the stable carrier works
 
@@ -69,51 +87,34 @@ closes the sockets, and unlocks and unmaps the page.
 
 `Demo` contains a SpringBoard remote-call demonstration built on
 Terminus. It installs an animated overlay that remains active after Demo exits.
-The current routes support iPhone SE (2nd generation) on iOS 27.2.1
-(`24B156`) and iPhone Duo on iOS 27.1 (`24A94425`, `arm64e.x1`).
+It resolves the process, task, thread, IPC and exception-action layout from the
+exact kernel and live kernel objects. The 42-bit path uses only the socket after
+initialization. Before exit, it calls XNU again with a null exception port and
+verifies that every selected action entry has a zero port.
 
-Every other machine/build pair fails before initialization. Reboot before
-retrying if `Documents/bulk_session.open` survives a run.
+An iPhone 18 Pro on `24A446` passed the socket-only `getpid` call twice on one
+boot, then passed the full overlay call. SpringBoard kept the same process ID,
+the handler entries cleared, and no new panic followed the completed runs.
+Reboot before retrying if `Documents/bulk_session.open` survives a run.
 
 ## KASLR slide recovery
 
-Terminus now recovers the slide from freed kernel-stack pages. A truncated
+Terminus recovers the slide from freed kernel-stack pages. A truncated
 LZFSE `bvxn` stream makes a sandboxed compressed-file read return pages that
 the decompressor did not initialize. The resolver grooms freed kernel stacks,
 recognizes frame chains, and votes their saved return addresses against the
 exact kernelcache. It publishes a slide only when the leading vote has at
 least 12 distinct return addresses and twice the runner-up's support.
 
-This is the repository's sole KASLR resolver. On a cold run, Terminus uses the
-vendored `libgrabkernel2` path to download the current machine/build
-kernelcache from Apple's firmware CDN and caches it under the app's Caches
-directory. A bundled `kernelcache.<profile>` or `kernelcache` resource can be
-used for offline runs. In either case the resolver checks the kernel UUID (or
-the running `kern.version` when UUID access is restricted) and then checks the
-static kernel base against the exact Terminus target profile.
+On a cold run, `libgrabkernel2` downloads and caches the exact kernelcache. A
+bundled `kernelcache.<machine>-<build>` or `kernelcache` also works. Terminus
+checks the kernel UUID or `kern.version`, then derives the target descriptor.
+It binds the recovered slide and layout to the current boot.
 
 The LZFSE disclosure is fixed in iOS 27.3. Terminus's supported 27.0 through
 27.2.1 builds remain in range; a fixed build fails closed after the trigger
 stops returning pages.
 
-## Device support
-
-Support is tied to an exact device and OS build, not an iOS version alone.
-Bringing up a target means deriving its kernel addresses, scratch and copyout
-layout, ANE subtype and plane geometry, then adapting native HWX carriers and
-validating their reads, writes and cleanup on hardware. Derivation records are
-kept in [device_profiles](device_profiles/), with the supporting profile and
-model-building helpers in [tools](tools/).
-
-Those details can differ between devices on the same release and between
-builds for the same device. Model admission varies as well: some targets load
-precompiled carriers directly, while others require a compiler-created clone.
-Profiles and models are never assumed portable, and unknown combinations fail
-before ANE initialization.
-
-The `iPhone19,2` / `24A446` profile is runtime-validated on iPhone 18 Pro. Its
-`arm64e.x1` kernel layout, H18 carrier planes, scratch window, standard kernel
-I/O proof and acknowledged bulk session were all verified on the exact build.
 
 ## Credits
 

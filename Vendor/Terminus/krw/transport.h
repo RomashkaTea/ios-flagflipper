@@ -1,6 +1,17 @@
 #import <Foundation/Foundation.h>
+#import "target.h"
 
 NS_ASSUME_NONNULL_BEGIN
+
+// Identifies the model behavior that the transport must account for. Read
+// models have a different retry rule during socket-carrier setup because a
+// rejected load can still complete its mapped store.
+typedef NS_ENUM(NSUInteger, KRWModelOperation) {
+    KRWModelOperationZero,
+    KRWModelOperationMaximum,
+    KRWModelOperationExactWrite,
+    KRWModelOperationRead,
+};
 
 @interface KRWModelLoadResult : NSObject
 @property(nonatomic) BOOL loaded;
@@ -8,40 +19,19 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) uint64_t programHandle;
 @property(nonatomic) uint32_t numInputs;
 @property(nonatomic) uint32_t numOutputs;
-@property(nonatomic) uint64_t loadDurationNS;
-@property(nonatomic, copy) NSString *tag;
-@property(nonatomic, copy) NSString *modelFilename;
 @property(nonatomic, copy) NSString *errorChain;
 @property(nonatomic, strong, nullable) NSError *loadError;
 @end
 
 @interface KRWTransport : NSObject
 
-@property(nonatomic, readonly) unsigned int qos;
-
-- (BOOL)startWithError:(NSError **)error;
+- (BOOL)startForTarget:(const KRWTarget *)target error:(NSError **)error;
 - (nullable KRWModelLoadResult *)loadModelData:(NSData *)data
-                                           tag:(NSString *)tag
+                                     operation:(KRWModelOperation)operation
                                          error:(NSError **)error;
 - (BOOL)acknowledgeObservedLoadResult:(KRWModelLoadResult *)result
                                 error:(NSError **)error;
-- (void)beginBufferedJournal;
-- (void)endBufferedJournal;
-- (void)beginBatchedJournal;
-- (void)checkpointBatchedJournal;
-- (void)endBatchedJournal;
 - (void)setStopReadRetriesAfterObservedStore:(BOOL)enabled;
-// Evidence-based alternative to the flag above. When a `read-` carrier
-// attempt returns a retryable ANE error, the probe is asked whether the
-// carrier's store already reached its sink. A YES ends the retry loop: the
-// read is complete and another attempt would only replay the malformed
-// graph. A NO (or no probe) keeps the bounded retries.
-@property(atomic, copy, nullable) BOOL (^readStoreObservedProbe)(void);
-// Delay before an unobserved loaded program is unloaded. The default is the
-// conservative 1500 ms visibility bound; zero unloads as soon as the load
-// returns and is only valid once stores were measured to be synchronous.
-- (void)setUnloadDelayMilliseconds:(NSUInteger)milliseconds;
-- (NSUInteger)unloadDelayMilliseconds;
 - (BOOL)drainPendingUnloadsWithTimeout:(NSTimeInterval)timeout
                                  error:(NSError **)error;
 

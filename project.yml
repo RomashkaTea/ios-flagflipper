@@ -13,7 +13,7 @@ settings:
     LIBRARY_SEARCH_PATHS: '$(inherited) $(SRCROOT)/Vendor/Lara/lib'
     LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks'
     OTHER_LDFLAGS: '$(inherited) -lcompression -lz'
-    HEADER_SEARCH_PATHS: '$(inherited) $(SRCROOT)/App $(SRCROOT)/Vendor/Lara/headers $(SRCROOT)/Vendor/Lara/choma $(SRCROOT)/Vendor/Lara/kexploit $(SRCROOT)/Vendor/Lara/kexploit/pe $(SRCROOT)/Vendor/Terminus/krw $(SRCROOT)/Vendor/Terminus/kaslr $(SRCROOT)/Vendor/Terminus/kpf $(SRCROOT)/Vendor/Terminus/libgrabkernel2/include $(SRCROOT)/Vendor/Terminus/partial/include'
+    HEADER_SEARCH_PATHS: '$(inherited) $(SRCROOT)/App $(SRCROOT)/Vendor/Lara/headers $(SRCROOT)/Vendor/Lara/choma $(SRCROOT)/Vendor/Lara/kexploit $(SRCROOT)/Vendor/Lara/kexploit/pe $(SRCROOT)/Vendor/Terminus/krw $(SRCROOT)/Vendor/Terminus/kaslr $(SRCROOT)/Vendor/Terminus/libgrabkernel2/include $(SRCROOT)/Vendor/Terminus/partial/include'
 targets:
   FlagFlipper:
     type: application

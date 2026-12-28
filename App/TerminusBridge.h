@@ -4,7 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// True when machine/build is in the iOS 27 Terminus range. The exact target
-/// geometry is validated by Terminus's kernelcache patchfinder before any
+/// geometry is derived from the exact kernelcache at runtime before any
 /// kernel write.
 FOUNDATION_EXPORT BOOL FFTerminusDeviceSupported(NSString *machine,
                                                  NSString *build);

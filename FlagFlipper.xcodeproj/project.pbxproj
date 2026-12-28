@@ -28,8 +28,6 @@
 		E9FF5B0AE467DCCA90556088 /* hwx_layout.m in Sources */ = {isa = PBXBuildFile; fileRef = 2E07403DED99E0824AFB61F5 /* hwx_layout.m */; };
 		415FF0BC4421E2B37BF4E6DD /* krw.m in Sources */ = {isa = PBXBuildFile; fileRef = 4EA446C036B28742CD025022 /* krw.m */; };
 		B7A86E7BF073A0B31C47ACE1 /* krw_api.m in Sources */ = {isa = PBXBuildFile; fileRef = 55167C8590C86535D984B962 /* krw_api.m */; };
-		83506C05E9F0D9BF4B627660 /* libkrw_conformance.m in Sources */ = {isa = PBXBuildFile; fileRef = 4DAB438B3F03B906486192ED /* libkrw_conformance.m */; };
-		055000FF449A82925F60EB60 /* target_profile.m in Sources */ = {isa = PBXBuildFile; fileRef = EB2EE17EC9D44FFA9D7DD2AC /* target_profile.m */; };
 		4BE07287C95C2BD9227D2EAF /* transport.m in Sources */ = {isa = PBXBuildFile; fileRef = 5ECD7656EF1AF52FDBFBBDD2 /* transport.m */; };
 		627D7A502E393D423080139F /* kaslr_slide.c in Sources */ = {isa = PBXBuildFile; fileRef = 155FE63E55855D4D615E0F53 /* kaslr_slide.c */; };
 		CDE11966F7F7124DA6F23C9B /* leak.c in Sources */ = {isa = PBXBuildFile; fileRef = 01C5F392CB1F5468F727FCF6 /* leak.c */; };
@@ -43,10 +41,21 @@
 		0EDE1D7F33FA45790E792738 /* write_max_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 1E5C5C36DAAB461EC6A388B0 /* write_max_template.hwx */; };
 		D6052480448D2A4D57EBDCBC /* zero_h12_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 2FA18732AD67FC6A3AD73DEA /* zero_h12_template.hwx */; };
 		CD1893A0683F641A50F05339 /* zero_h18_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 853CDB91CE760C751713B3B7 /* zero_h18_template.hwx */; };
-		217E82223D0A7C861E7320FF /* zero_h18_template_10.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 6B1D81E3D0A6B2FF3B49D529 /* zero_h18_template_10.hwx */; };
 		73502D1AED86135F98B06647 /* zero_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = F0A76D2776D2C8A7DC2AB0C5 /* zero_template.hwx */; };
 		3ED50E87E87B0A718D4637D0 /* sandbox_token.m in Sources */ = {isa = PBXBuildFile; fileRef = DFC17B1639334B6C4C2FCD12 /* sandbox_token.m */; };
-		C3864E9F4DEDF81D9927F3D7 /* kpf.c in Sources */ = {isa = PBXBuildFile; fileRef = 396B4811AC60DD12C52BC091 /* kpf.c */; };
+		8E426BE64DBC731BCD332B7B /* krw_ane_read.m in Sources */ = {isa = PBXBuildFile; fileRef = 8CB5F624EAD315C8A370D83F /* krw_ane_read.m */; };
+		1B952DC7B29F71DAF12F5A07 /* krw_ane_write.m in Sources */ = {isa = PBXBuildFile; fileRef = 20CEB9A6B9C0F9DE718B794E /* krw_ane_write.m */; };
+		EC4AF495CC9D0122320D2EAA /* krw_bulk.m in Sources */ = {isa = PBXBuildFile; fileRef = 93CFC668F316043C76D24811 /* krw_bulk.m */; };
+		031B9B754C20D69572254EA3 /* krw_private.m in Sources */ = {isa = PBXBuildFile; fileRef = 6F847A14347B9932719885A3 /* krw_private.m */; };
+		6BAD3C01B8E5C200FC70DBAF /* krw_socket.m in Sources */ = {isa = PBXBuildFile; fileRef = CAB22016308A8C48779097CC /* krw_socket.m */; };
+		1E424C28F8B8B88B16170742 /* krw_util.m in Sources */ = {isa = PBXBuildFile; fileRef = EFC459FD142F2753CC723D6F /* krw_util.m */; };
+		87A63678DB2F6EBCBCBD0F74 /* target.m in Sources */ = {isa = PBXBuildFile; fileRef = 69CD52707658F9629393DE47 /* target.m */; };
+		5F896BFA4F9823815EF0CF6E /* kernel_layout.c in Sources */ = {isa = PBXBuildFile; fileRef = 2C1330642436101EBA32DFA6 /* kernel_layout.c */; };
+		639C3ECF987E1EEA9FFA38A8 /* read_h13_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 4BE6E51A850440659F3C08D9 /* read_h13_template.hwx */; };
+		6DCD075FE9FAAFB3E1881654 /* read_s6_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 0204E2DCDD9197F75675290B /* read_s6_template.hwx */; };
+		8A56694A9346CDF9B3995249 /* read_s9_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 439A414F3268F44E205F0B92 /* read_s9_template.hwx */; };
+		254931035B28282E87875D96 /* zero_s6_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = 43D55821405B5A7521ECC56B /* zero_s6_template.hwx */; };
+		459D71E7EB48DD1D811A76A0 /* zero_s9_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A7FC8DB805F6C49D7079C14F /* zero_s9_template.hwx */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -86,8 +95,6 @@
 		2E07403DED99E0824AFB61F5 /* hwx_layout.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = hwx_layout.m; path = Vendor/Terminus/krw/hwx_layout.m; sourceTree = "<group>"; };
 		4EA446C036B28742CD025022 /* krw.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw.m; path = Vendor/Terminus/krw/krw.m; sourceTree = "<group>"; };
 		55167C8590C86535D984B962 /* krw_api.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_api.m; path = Vendor/Terminus/krw/krw_api.m; sourceTree = "<group>"; };
-		4DAB438B3F03B906486192ED /* libkrw_conformance.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = libkrw_conformance.m; path = Vendor/Terminus/krw/libkrw_conformance.m; sourceTree = "<group>"; };
-		EB2EE17EC9D44FFA9D7DD2AC /* target_profile.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = target_profile.m; path = Vendor/Terminus/krw/target_profile.m; sourceTree = "<group>"; };
 		5ECD7656EF1AF52FDBFBBDD2 /* transport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = transport.m; path = Vendor/Terminus/krw/transport.m; sourceTree = "<group>"; };
 		155FE63E55855D4D615E0F53 /* kaslr_slide.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = kaslr_slide.c; path = Vendor/Terminus/kaslr/kaslr_slide.c; sourceTree = "<group>"; };
 		01C5F392CB1F5468F727FCF6 /* leak.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = leak.c; path = Vendor/Terminus/kaslr/leak.c; sourceTree = "<group>"; };
@@ -101,10 +108,21 @@
 		1E5C5C36DAAB461EC6A388B0 /* write_max_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = write_max_template.hwx; path = Vendor/Terminus/resources/write_max_template.hwx; sourceTree = "<group>"; };
 		2FA18732AD67FC6A3AD73DEA /* zero_h12_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_h12_template.hwx; path = Vendor/Terminus/resources/zero_h12_template.hwx; sourceTree = "<group>"; };
 		853CDB91CE760C751713B3B7 /* zero_h18_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_h18_template.hwx; path = Vendor/Terminus/resources/zero_h18_template.hwx; sourceTree = "<group>"; };
-		6B1D81E3D0A6B2FF3B49D529 /* zero_h18_template_10.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_h18_template_10.hwx; path = Vendor/Terminus/resources/zero_h18_template_10.hwx; sourceTree = "<group>"; };
 		F0A76D2776D2C8A7DC2AB0C5 /* zero_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_template.hwx; path = Vendor/Terminus/resources/zero_template.hwx; sourceTree = "<group>"; };
 		DFC17B1639334B6C4C2FCD12 /* sandbox_token.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = sandbox_token.m; path = Vendor/Terminus/krw/sandbox_token.m; sourceTree = "<group>"; };
-		396B4811AC60DD12C52BC091 /* kpf.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = kpf.c; path = Vendor/Terminus/kpf/kpf.c; sourceTree = "<group>"; };
+		8CB5F624EAD315C8A370D83F /* krw_ane_read.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_ane_read.m; path = Vendor/Terminus/krw/krw_ane_read.m; sourceTree = "<group>"; };
+		20CEB9A6B9C0F9DE718B794E /* krw_ane_write.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_ane_write.m; path = Vendor/Terminus/krw/krw_ane_write.m; sourceTree = "<group>"; };
+		93CFC668F316043C76D24811 /* krw_bulk.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_bulk.m; path = Vendor/Terminus/krw/krw_bulk.m; sourceTree = "<group>"; };
+		6F847A14347B9932719885A3 /* krw_private.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_private.m; path = Vendor/Terminus/krw/krw_private.m; sourceTree = "<group>"; };
+		CAB22016308A8C48779097CC /* krw_socket.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_socket.m; path = Vendor/Terminus/krw/krw_socket.m; sourceTree = "<group>"; };
+		EFC459FD142F2753CC723D6F /* krw_util.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = krw_util.m; path = Vendor/Terminus/krw/krw_util.m; sourceTree = "<group>"; };
+		69CD52707658F9629393DE47 /* target.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = target.m; path = Vendor/Terminus/krw/target.m; sourceTree = "<group>"; };
+		2C1330642436101EBA32DFA6 /* kernel_layout.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = kernel_layout.c; path = Vendor/Terminus/kaslr/kernel_layout.c; sourceTree = "<group>"; };
+		4BE6E51A850440659F3C08D9 /* read_h13_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = read_h13_template.hwx; path = Vendor/Terminus/resources/read_h13_template.hwx; sourceTree = "<group>"; };
+		0204E2DCDD9197F75675290B /* read_s6_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = read_s6_template.hwx; path = Vendor/Terminus/resources/read_s6_template.hwx; sourceTree = "<group>"; };
+		439A414F3268F44E205F0B92 /* read_s9_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = read_s9_template.hwx; path = Vendor/Terminus/resources/read_s9_template.hwx; sourceTree = "<group>"; };
+		43D55821405B5A7521ECC56B /* zero_s6_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_s6_template.hwx; path = Vendor/Terminus/resources/zero_s6_template.hwx; sourceTree = "<group>"; };
+		A7FC8DB805F6C49D7079C14F /* zero_s9_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; name = zero_s9_template.hwx; path = Vendor/Terminus/resources/zero_s9_template.hwx; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -247,7 +265,11 @@
 				0EDE1D7F33FA45790E792738 /* write_max_template.hwx in Resources */,
 				D6052480448D2A4D57EBDCBC /* zero_h12_template.hwx in Resources */,
 				CD1893A0683F641A50F05339 /* zero_h18_template.hwx in Resources */,
-				217E82223D0A7C861E7320FF /* zero_h18_template_10.hwx in Resources */,
+				639C3ECF987E1EEA9FFA38A8 /* read_h13_template.hwx in Resources */,
+				6DCD075FE9FAAFB3E1881654 /* read_s6_template.hwx in Resources */,
+				8A56694A9346CDF9B3995249 /* read_s9_template.hwx in Resources */,
+				254931035B28282E87875D96 /* zero_s6_template.hwx in Resources */,
+				459D71E7EB48DD1D811A76A0 /* zero_s9_template.hwx in Resources */,
 				73502D1AED86135F98B06647 /* zero_template.hwx in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -260,13 +282,18 @@
 			buildActionMask = 2147483647;
 			files = (
 				3ED50E87E87B0A718D4637D0 /* sandbox_token.m in Sources */,
-				C3864E9F4DEDF81D9927F3D7 /* kpf.c in Sources */,
+				8E426BE64DBC731BCD332B7B /* krw_ane_read.m in Sources */,
+				1B952DC7B29F71DAF12F5A07 /* krw_ane_write.m in Sources */,
+				EC4AF495CC9D0122320D2EAA /* krw_bulk.m in Sources */,
+				031B9B754C20D69572254EA3 /* krw_private.m in Sources */,
+				6BAD3C01B8E5C200FC70DBAF /* krw_socket.m in Sources */,
+				1E424C28F8B8B88B16170742 /* krw_util.m in Sources */,
+				87A63678DB2F6EBCBCBD0F74 /* target.m in Sources */,
+				5F896BFA4F9823815EF0CF6E /* kernel_layout.c in Sources */,
 				3F790BBF2D6F2128F9E03D35 /* TerminusBridge.m in Sources */,
 				E9FF5B0AE467DCCA90556088 /* hwx_layout.m in Sources */,
 				415FF0BC4421E2B37BF4E6DD /* krw.m in Sources */,
 				B7A86E7BF073A0B31C47ACE1 /* krw_api.m in Sources */,
-				83506C05E9F0D9BF4B627660 /* libkrw_conformance.m in Sources */,
-				055000FF449A82925F60EB60 /* target_profile.m in Sources */,
 				4BE07287C95C2BD9227D2EAF /* transport.m in Sources */,
 				627D7A502E393D423080139F /* kaslr_slide.c in Sources */,
 				CDE11966F7F7124DA6F23C9B /* leak.c in Sources */,
@@ -355,7 +382,6 @@
 					"$(SRCROOT)/Vendor/Terminus/kaslr",
 					"$(SRCROOT)/Vendor/Terminus/libgrabkernel2/include",
 					"$(SRCROOT)/Vendor/Terminus/partial/include",
-					"$(SRCROOT)/Vendor/Terminus/kpf",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -500,7 +526,6 @@
 					"$(SRCROOT)/Vendor/Terminus/kaslr",
 					"$(SRCROOT)/Vendor/Terminus/libgrabkernel2/include",
 					"$(SRCROOT)/Vendor/Terminus/partial/include",
-					"$(SRCROOT)/Vendor/Terminus/kpf",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (

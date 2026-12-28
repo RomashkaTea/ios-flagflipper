@@ -2,6 +2,7 @@
 #define TERMINUS_KASLR_SLIDE_H
 
 #include <stdint.h>
+#include "kernel_layout.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,7 @@ typedef struct {
     uint64_t slide;
     uint64_t staticKernelBase;
     uint64_t runtimeKernelBase;
+    KRWKernelLayout kernelLayout;
 } KSLideResult;
 
 // Recover the current boot's slide using the freed-page disclosure. The

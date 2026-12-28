@@ -3,7 +3,7 @@ import Foundation
 
 enum DeviceGate {
   static let supportedVersions =
-    "iOS/iPadOS 17.0–18.7.1, 26.0–26.0.1, or 27.0–27.2.1 on an exact Terminus target"
+    "iOS/iPadOS 17.0–18.7.1, 26.0–26.0.1, or 27.0–27.2.1 on a supported Terminus target"
 
   static func sysctlString(_ name: String) -> String? {
     var size: size_t = 0

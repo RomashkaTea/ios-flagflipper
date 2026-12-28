@@ -8,9 +8,9 @@ an individual flag on or off without disturbing the rest of its domain.
 > FlagFlipper supports DarkSword's range (**iOS/iPadOS 17.0–18.7.1** and
 > **26.0–26.0.1** on arm64e iPhones and iPads, excluding A19/A19 Pro and M5
 > devices) and adds a Terminus path for **iOS 27.0–27.2.1** (24A/24B builds).
-> Terminus validates the running machine/build against its exact-build
-> kernelcache and bundled profiles, including a local `iPhone18,1` profile for
-> 24B119/24B156. Unsupported layouts fail closed before any kernel write.
+> Terminus resolves the kernel, ANE carrier and RemoteCall layout at runtime
+> from the exact kernelcache and live hardware state. Unsupported layouts fail
+> closed before any kernel write.
 
 This is research software for a device you own and are authorized to test.
 Feature flags are private, undocumented, and sometimes unfinished.
@@ -60,10 +60,10 @@ through 26, FlagFlipper runs the vendored Lara/DarkSword path, loads the
 offsets needed for this build, and escapes the app sandbox. If the offsets are
 not already available, FlagFlipper reads the running kernel cache and resolves
 them locally. On iOS 27, it initializes the vendored Terminus backend (including
-its exact-build kernelcache download, patchfinder, and KASLR resolver), asks
-Terminus to issue read-write sandbox extension tokens for `/` and
-`/private/var`, tears the kernel session down immediately, and consumes the
-tokens. Issued tokens are cached for the current boot so later launches do not
+its exact-build kernelcache download, runtime kernel/ANE layout derivation, and
+KASLR resolver), asks Terminus to issue read-write sandbox extension tokens for
+`/` and `/private/var`, tears the kernel session down immediately, and consumes
+the tokens. Issued tokens are cached for the current boot so later launches do not
 run the kernel exploit again. The app must not be attached to a debugger during
 this step.
 
@@ -148,22 +148,20 @@ M-series iPads.
 
 ### iOS 27 Terminus notes
 
-- Terminus only admits iOS 27.0–27.2.1 / 24A–24B builds and validates the exact
-  machine/build geometry against the downloaded kernelcache. Unlisted or
-  unrecognized layouts fail closed before any kernel write.
+- Terminus only admits iOS 27.0–27.2.1 / 24A–24B builds. Kernel addresses, ANE
+  carrier geometry and HWX layouts are derived at runtime from the exact
+  kernelcache and live ANE state; unrecognized layouts fail closed before any
+  kernel write.
 - The ANE parser bug is fixed in iOS 27.3 beta 1, so iOS 27.3 and later are not
   admitted.
 - The first preparation on a build may download its exact kernelcache from
   Apple's firmware CDN and resolve KASLR, which can take a minute.
-- Sandbox access uses Terminus's zero-carrier sandbox-token path rather than
-  patching live sandbox records, and the Terminus KRW session is deinitialized
-  immediately afterwards. Tokens are cached per boot in the app's Documents
-  directory.
+- Sandbox access uses Terminus's sandbox-token path rather than patching live
+  sandbox records, and the Terminus KRW session is deinitialized immediately
+  afterwards. Tokens are cached per boot in the app's Documents directory.
 - Changing a flag that requires directory ownership changes temporarily
-  reinitializes Terminus, brackets the APFS ownership operation with an
-  acknowledged bulk session where supported, and tears the session down again.
-  A same-boot marker left by an interrupted bulk session makes the next attempt
-  refuse until reboot.
+  reinitializes Terminus, uses a temporary write session around the APFS
+  ownership operations, and tears the session down afterwards.
 - The vendored Terminus sources, licenses, and local changes are documented in
   `Vendor/Terminus/VENDORED.md`.
 
@@ -188,11 +186,11 @@ The access components in `Vendor/Lara` come from
 the AGPL-3.0. See [`Vendor/Lara/README.md`](Vendor/Lara/README.md) for the local
 changes and checksums of the bundled libraries.
 
-The iOS 27 access components in `Vendor/Terminus` come from Terminus and the
-enhanced Terminus integration in
-[34306/FilzaJailed27](https://github.com/34306/FilzaJailed27) (patchfinder,
-dynamic profiles, MTE-aware handling, and zero-only sandbox tokens), licensed
-under GPL-3.0 with exceptions, together with its MIT-licensed
-`libgrabkernel2` and `partial` dependencies. See
+The iOS 27 access components in `Vendor/Terminus` come from upstream Terminus
+(main commit `b13ceb9`), with sandbox-token issuance adapted from the enhanced
+Terminus integration in
+[34306/FilzaJailed27](https://github.com/34306/FilzaJailed27), licensed under
+GPL-3.0 with exceptions, together with its MIT-licensed `libgrabkernel2` and
+`partial` dependencies. See
 [`Vendor/Terminus/VENDORED.md`](Vendor/Terminus/VENDORED.md) and
 [`Vendor/Terminus/LICENSE.txt`](Vendor/Terminus/LICENSE.txt).

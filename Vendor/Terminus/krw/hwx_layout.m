@@ -109,6 +109,32 @@ static void KRWHWXDestroyParsedImage(KRWHWXParsedImage *image) {
     memset(image, 0, sizeof(*image));
 }
 
+static BOOL KRWHWXSymbolFileOffset(const KRWHWXParsedImage *image,
+                                   const char *name,
+                                   NSUInteger *fileOffset) {
+    if (!image || !name || !fileOffset) return NO;
+    NSUInteger match = NSNotFound;
+    for (uint32_t index = 0; index < image->symbolCount; ++index) {
+        if (strcmp(image->symbolNames[index], name) != 0) continue;
+        if (match != NSNotFound) return NO;
+        match = index;
+    }
+    if (match == NSNotFound) return NO;
+    const uint64_t value = image->symbolValues[match];
+    if (value < image->runtimeAddress ||
+        value - image->runtimeAddress >= image->runtimeSize) {
+        return NO;
+    }
+    uint64_t result = 0;
+    if (__builtin_add_overflow(image->runtimeFileOffset,
+                               value - image->runtimeAddress, &result) ||
+        result > NSUIntegerMax) {
+        return NO;
+    }
+    *fileOffset = (NSUInteger)result;
+    return YES;
+}
+
 static const KRWHWXRelocation *KRWHWXFindRelocation(
     const KRWHWXParsedImage *image, uint64_t address) {
     if (address > UINT32_MAX) return NULL;
@@ -887,6 +913,194 @@ BOOL KRWHWXResolveGenericReadLayout(
     return YES;
 }
 
+BOOL KRWHWXResolveMaximumWriteLayout(
+    NSData *data,
+    KRWHWXMaximumWriteLayout *layout,
+    NSString * _Nullable * _Nullable errorMessage) {
+    if (layout) memset(layout, 0, sizeof(*layout));
+    if (!data || !layout) {
+        return KRWHWXFail(errorMessage,
+                          @"maximum-write layout arguments are invalid");
+    }
+    KRWHWXParsedImage image;
+    if (!KRWHWXParseImage(data, &image, errorMessage)) return NO;
+
+    // The compiler emits three independent value objects named c, a and b.
+    // The last operation, c, owns the live output pair. Resolve the object
+    // addresses from symbols, then select the nearest complete low/high pair
+    // before c. This binds the fields by graph ownership, not file position.
+    const char *valueNames[KRWHWXMaximumWriteValueCount] = {
+        "v_c_host_only", "v_a_host_only", "v_b_host_only",
+    };
+    NSUInteger valueObjects[KRWHWXMaximumWriteValueCount] = {0};
+    for (NSUInteger index = 0;
+         index < KRWHWXMaximumWriteValueCount; ++index) {
+        if (!KRWHWXSymbolFileOffset(&image, valueNames[index],
+                                    &valueObjects[index]) ||
+            valueObjects[index] > NSUIntegerMax - 0x3c) {
+            KRWHWXDestroyParsedImage(&image);
+            return KRWHWXFail(errorMessage,
+                              @"maximum-write value symbol is invalid");
+        }
+        layout->valueLowFileOffsets[index] = valueObjects[index] + 0x3c;
+        uint32_t low = 0;
+        uint32_t high = 0;
+        if (!KRWHWXRead32(&image.reader,
+                          layout->valueLowFileOffsets[index], &low) ||
+            !KRWHWXRead32(&image.reader,
+                          layout->valueLowFileOffsets[index] + 8, &high) ||
+            low != 0 || high != 0) {
+            KRWHWXDestroyParsedImage(&image);
+            return KRWHWXFail(errorMessage,
+                              @"maximum-write value object changed shape");
+        }
+    }
+
+    NSUInteger selected = NSNotFound;
+    uint64_t selectedRuntimeOffset = 0;
+    for (NSUInteger index = 0; index + 1 < image.mapCount; ++index) {
+        const KRWHWXPlanarMap *low = &image.maps[index];
+        const KRWHWXPlanarMap *high = &image.maps[index + 1];
+        if (high->fileOffset >= valueObjects[0] ||
+            low->mapType != 0x00080002 ||
+            high->mapType != 0x00080001 ||
+            low->groupSymbol != high->groupSymbol ||
+            low->plane != 0 || high->plane != 1 ||
+            low->assignment != 0 || high->assignment != 0 ||
+            low->additive != 0 || high->additive != 0) {
+            continue;
+        }
+        if (selected == NSNotFound ||
+            high->runtimeOffset > selectedRuntimeOffset) {
+            selected = index;
+            selectedRuntimeOffset = high->runtimeOffset;
+        }
+    }
+    if (selected == NSNotFound) {
+        KRWHWXDestroyParsedImage(&image);
+        return KRWHWXFail(errorMessage,
+                          @"maximum-write target pair is missing");
+    }
+    const KRWHWXPlanarMap *targetLow = &image.maps[selected];
+    const KRWHWXPlanarMap *targetHigh = &image.maps[selected + 1];
+    for (NSUInteger index = 0; index < image.mapCount; ++index) {
+        const KRWHWXPlanarMap *map = &image.maps[index];
+        if ((map->mapType >> 16) == 8 &&
+            map->fileOffset > targetHigh->fileOffset &&
+            map->fileOffset < valueObjects[0]) {
+            KRWHWXDestroyParsedImage(&image);
+            return KRWHWXFail(errorMessage,
+                              @"maximum-write target pair is ambiguous");
+        }
+    }
+    layout->targetMapFileOffsets[0] = targetLow->fileOffset;
+    layout->targetMapFileOffsets[1] = targetHigh->fileOffset;
+
+    NSUInteger loadSymbol = 0;
+    uint64_t loadControl = 0;
+    uint64_t descriptorType = 0;
+    if (!KRWHWXSymbolFileOffset(
+            &image, "rt_op_load_rt_op_map_text__ane0_P_main_ane_0",
+            &loadSymbol) || loadSymbol < 8 || loadSymbol < 0x34 ||
+        !KRWHWXRead64(&image.reader, loadSymbol - 8, &loadControl) ||
+        !KRWHWXRead64(&image.reader, loadSymbol - 0x34, &descriptorType) ||
+        loadControl != 0xf8 || (uint32_t)descriptorType != 0x00010004) {
+        KRWHWXDestroyParsedImage(&image);
+        return KRWHWXFail(errorMessage,
+                          @"maximum-write load record changed shape");
+    }
+    layout->loadControlFileOffset = loadSymbol - 8;
+    KRWHWXDestroyParsedImage(&image);
+    return YES;
+}
+
+BOOL KRWHWXResolveExactWriteLayout(
+    NSData *data,
+    KRWHWXExactWriteLayout *layout,
+    NSString * _Nullable * _Nullable errorMessage) {
+    if (layout) memset(layout, 0, sizeof(*layout));
+    if (!data || !layout) {
+        return KRWHWXFail(errorMessage,
+                          @"exact-write layout arguments are invalid");
+    }
+    KRWHWXParsedImage image;
+    if (!KRWHWXParseImage(data, &image, errorMessage)) return NO;
+
+    // One symbol group owns exactly three ordered low/high pairs. The pairs
+    // carry the forged context, callee procedure and caller procedure. Their
+    // record offsets can move, but this six-member graph must stay intact.
+    NSUInteger matchCount = 0;
+    KRWHWXPlanarMap selected[KRWHWXExactWriteMapCount] = {0};
+    for (NSUInteger start = 0; start < image.mapCount; ++start) {
+        const uint32_t group = image.maps[start].groupSymbol;
+        BOOL groupSeen = NO;
+        for (NSUInteger prior = 0; prior < start; ++prior) {
+            if (image.maps[prior].groupSymbol == group) {
+                groupSeen = YES;
+                break;
+            }
+        }
+        if (groupSeen) continue;
+
+        KRWHWXPlanarMap members[KRWHWXExactWriteMapCount] = {0};
+        NSUInteger memberCount = 0;
+        BOOL valid = YES;
+        for (NSUInteger index = start; index < image.mapCount; ++index) {
+            const KRWHWXPlanarMap map = image.maps[index];
+            if (map.groupSymbol != group || (map.mapType >> 16) != 8) {
+                continue;
+            }
+            if (memberCount >= KRWHWXExactWriteMapCount ||
+                map.assignment != 0 || map.additive != 0) {
+                valid = NO;
+                break;
+            }
+            members[memberCount++] = map;
+        }
+        if (!valid || memberCount != KRWHWXExactWriteMapCount) continue;
+        for (NSUInteger index = 0;
+             index < KRWHWXExactWriteMapCount; ++index) {
+            const uint32_t expectedType = (index & 1) ?
+                0x00080001 : 0x00080002;
+            if (members[index].mapType != expectedType ||
+                ((index & 1) &&
+                 members[index].plane != members[index - 1].plane + 1)) {
+                valid = NO;
+                break;
+            }
+        }
+        if (!valid) continue;
+        ++matchCount;
+        memcpy(selected, members, sizeof(selected));
+    }
+    if (matchCount != 1) {
+        KRWHWXDestroyParsedImage(&image);
+        return KRWHWXFail(errorMessage,
+            [NSString stringWithFormat:
+                @"exact-write graph is not unique (matches=%lu)",
+                (unsigned long)matchCount]);
+    }
+    for (NSUInteger index = 0;
+         index < KRWHWXExactWriteMapCount; ++index) {
+        layout->mapFileOffsets[index] = selected[index].fileOffset;
+    }
+
+    NSUInteger loadSymbol = 0;
+    uint64_t loadControl = 0;
+    if (!KRWHWXSymbolFileOffset(
+            &image, "rt_op_load_rt_op_map_text__ane0_P_main_ane_0",
+            &loadSymbol) || loadSymbol < 8 ||
+        !KRWHWXRead64(&image.reader, loadSymbol - 8, &loadControl) ||
+        loadControl != 0xf8) {
+        KRWHWXDestroyParsedImage(&image);
+        return KRWHWXFail(errorMessage,
+                          @"exact-write load record changed shape");
+    }
+    layout->loadControlFileOffset = loadSymbol - 8;
+    KRWHWXDestroyParsedImage(&image);
+    return YES;
+}
+
 BOOL KRWHWXResolveZeroMapLayout(
     NSData *data,
     NSUInteger expectedPairCount,
@@ -947,6 +1161,89 @@ BOOL KRWHWXResolveZeroMapLayout(
         }
         layout->lowMapFileOffsets[index] = lows[index].fileOffset;
         layout->highMapFileOffsets[index] = highs[index].fileOffset;
+    }
+    if (expectedPairCount == 2) {
+        KRWHWXPlanarMap redirectLows[KRWHWXMaximumZeroMapPairs + 1] = {0};
+        KRWHWXPlanarMap redirectHighs[KRWHWXMaximumZeroMapPairs + 1] = {0};
+        NSUInteger redirectLowCount = 0;
+        NSUInteger redirectHighCount = 0;
+        for (NSUInteger index = 0; index < image.mapCount; ++index) {
+            const KRWHWXPlanarMap map = image.maps[index];
+            if (map.assignment != 0 || map.additive != 0) continue;
+            if (map.mapType == 0x00060001 && map.plane == 103) {
+                if (redirectLowCount < KRWHWXMaximumZeroMapPairs + 1) {
+                    redirectLows[redirectLowCount] = map;
+                }
+                ++redirectLowCount;
+            } else if (map.mapType == 0x00070002 && map.plane == 104) {
+                if (redirectHighCount < KRWHWXMaximumZeroMapPairs + 1) {
+                    redirectHighs[redirectHighCount] = map;
+                }
+                ++redirectHighCount;
+            }
+        }
+        if (redirectLowCount != expectedPairCount ||
+            redirectHighCount != expectedPairCount) {
+            KRWHWXDestroyParsedImage(&image);
+            return KRWHWXFail(errorMessage,
+                              @"zero redirect topology mismatch");
+        }
+        qsort(redirectLows, redirectLowCount, sizeof(*redirectLows),
+              KRWHWXCompareRuntimeOffsets);
+        qsort(redirectHighs, redirectHighCount, sizeof(*redirectHighs),
+              KRWHWXCompareRuntimeOffsets);
+
+        NSUInteger descriptors[KRWHWXMaximumZeroMapPairs] = {0};
+        if (!KRWHWXSymbolFileOffset(
+                &image, "rt_op_map_text__ane0_P_main__nonbonded",
+                &descriptors[0]) ||
+            !KRWHWXSymbolFileOffset(
+                &image, "rt_op_map_text__ane0_P_main__bonded",
+                &descriptors[1])) {
+            KRWHWXDestroyParsedImage(&image);
+            return KRWHWXFail(errorMessage,
+                              @"zero native descriptor symbol is missing");
+        }
+        if (descriptors[0] > descriptors[1]) {
+            const NSUInteger temporary = descriptors[0];
+            descriptors[0] = descriptors[1];
+            descriptors[1] = temporary;
+        }
+        for (NSUInteger index = 0; index < expectedPairCount; ++index) {
+            uint32_t opcode = 0;
+            uint32_t mode = 0;
+            uint32_t type = 0;
+            if (descriptors[index] < image.runtimeFileOffset) {
+                KRWHWXDestroyParsedImage(&image);
+                return KRWHWXFail(errorMessage,
+                                  @"zero descriptor precedes runtime data");
+            }
+            const uint64_t descriptorRuntime = descriptors[index] -
+                image.runtimeFileOffset;
+            if (!KRWHWXRead32(&image.reader, descriptors[index] + 0x24,
+                              &opcode) ||
+                !KRWHWXRead32(&image.reader, descriptors[index] + 0x2c,
+                              &mode) ||
+                !KRWHWXRead32(&image.reader, descriptors[index] + 0x34,
+                              &type) ||
+                opcode != 4 || mode != 2 || type != 0x00010004 ||
+                redirectHighs[index].groupSymbol !=
+                    redirectLows[index].groupSymbol ||
+                !(redirectHighs[index].runtimeOffset <
+                      redirectLows[index].runtimeOffset &&
+                  redirectLows[index].runtimeOffset <
+                      lows[index].runtimeOffset &&
+                  highs[index].runtimeOffset < descriptorRuntime)) {
+                KRWHWXDestroyParsedImage(&image);
+                return KRWHWXFail(errorMessage,
+                                  @"zero redirect block changed shape");
+            }
+            layout->redirectLowMapFileOffsets[index] =
+                redirectLows[index].fileOffset;
+            layout->redirectHighMapFileOffsets[index] =
+                redirectHighs[index].fileOffset;
+            layout->descriptorFileOffsets[index] = descriptors[index];
+        }
     }
     layout->pairCount = expectedPairCount;
     KRWHWXDestroyParsedImage(&image);

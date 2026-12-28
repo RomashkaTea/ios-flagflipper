@@ -42,23 +42,25 @@ final class AccessController: ObservableObject {
   }
 
   private func prepareTerminus() {
-    message = "Preparing Terminus for this exact iOS 27 target…"
+    message = "Preparing Terminus for this iOS 27 target…"
     progress = 0.05
     DispatchQueue.global(qos: .userInitiated).async {
       let status = FFTerminusPrepare { line in
         DispatchQueue.main.async {
           let access = AccessController.shared
           guard access.isWorking else { return }
-          if line.contains("KASLR KERNELCACHE downloading") {
+          if line.contains("KASLR downloading exact") {
             access.message = "Downloading the exact-build kernelcache…"
             access.progress = max(access.progress, 0.1)
           } else if line.contains("KASLR DISCLOSURE") {
             access.message = "Resolving the kernel slide (this can take a minute)…"
             access.progress = max(access.progress, 0.2)
-          } else if line.contains("KASLR RESOLVED") || line.contains("KASLR CACHE HIT") {
+          } else if line.contains("KASLR resolved")
+            || line.contains("KASLR and derived target cache accepted")
+          {
             access.message = "Kernel slide resolved; preparing the kernel primitive…"
             access.progress = max(access.progress, 0.55)
-          } else if line.contains("KRW_API INIT") {
+          } else if line.contains("KRW ready") {
             access.message = "Kernel primitive ready; escaping the app sandbox…"
             access.progress = max(access.progress, 0.8)
           }
